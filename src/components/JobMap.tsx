@@ -17,7 +17,42 @@ const COUNTRY: Record<string, string> = { UK: "🇬🇧 UK", QA: "🇶🇦 Qatar
 const daysTo = (d: string | null) => (d ? Math.ceil((Date.parse(d) - Date.now()) / 86400000) : null);
 
 /** Interactive map: pinch/scroll to zoom, tap a pin to see its jobs, jump straight to any job. Free dark map tiles, no key. */
-export function JobMap({ places, home, focusJobId = null }: { places: MapPlace[]; home: { label: string; country: string } | null; focusJobId?: string | null }) {
+const MILES = [0, 2, 5, 10, 25, 50, 100];
+const distMiles = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
+  const R = 3958.8, rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+
+export function JobMap({ places: allPlaces, home, focusJobId = null, origin = null }: { places: MapPlace[]; home: { label: string; country: string } | null; focusJobId?: string | null; origin?: { lat: number; lng: number; label: string } | null }) {
+  // Distance filter: within N miles of home or of where you are now (your location is only asked for when you pick it, and never saved)
+  const [radius, setRadius] = useState(0);
+  const [from, setFrom] = useState<"home" | "here" | "pick">("home");
+  const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
+  const [picked, setPicked] = useState<{ lat: number; lng: number; label: string } | null>(null);
+  const [placeQ, setPlaceQ] = useState("");
+  const fromRef = useRef(from);
+  fromRef.current = from;
+  const [geoMsg, setGeoMsg] = useState<string | null>(null);
+  useEffect(() => { try { const r = Number(localStorage.getItem("map-radius") || 0); if (MILES.includes(r)) setRadius(r); } catch {} }, []);
+  const center = from === "here" ? here : from === "pick" ? picked : origin;
+  const findPlace = async () => {
+    if (placeQ.trim().length < 2) return;
+    setGeoMsg("Finding it…");
+    try {
+      const r = await fetch(`/api/geo?q=${encodeURIComponent(placeQ.trim())}`);
+      if (!r.ok) { setGeoMsg("Couldn't find that place: try a town or postcode, or tap the map"); return; }
+      const p = await r.json(); setPicked(p); setGeoMsg(null);
+    } catch { setGeoMsg("Couldn't search right now: tap the map instead"); }
+  };
+  const places = useMemo(() => (radius && center ? allPlaces.filter((p) => distMiles(center, p) <= radius) : allPlaces), [allPlaces, radius, center]);
+  const locate = () => {
+    if (!navigator.geolocation) { setGeoMsg("This device can't share its location"); return; }
+    setGeoMsg("Finding you…");
+    navigator.geolocation.getCurrentPosition((pos) => { setHere({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setGeoMsg(null); },
+      () => { setGeoMsg("Location not allowed: using home instead"); setFrom("home"); }, { timeout: 10_000, maximumAge: 300_000 });
+  };
+  const circle = useRef<import("leaflet").Circle | null>(null);
   const focused = useRef(false);
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LMap | null>(null);
@@ -48,7 +83,11 @@ export function JobMap({ places, home, focusJobId = null }: { places: MapPlace[]
       ro.observe(box.current);
       setTimeout(() => m.invalidateSize(), 250);
       L.control.zoom({ position: "topright" }).addTo(m);
-      m.on("click", () => setSel(null));
+      m.on("click", (e: import("leaflet").LeafletMouseEvent) => {
+        setSel(null);
+        // "A place I choose": tapping the map sets the centre
+        if (fromRef.current === "pick") setPicked({ lat: e.latlng.lat, lng: e.latlng.lng, label: "the place you tapped" });
+      });
       map.current = m;
       setReady(true);
     })();
@@ -77,10 +116,22 @@ export function JobMap({ places, home, focusJobId = null }: { places: MapPlace[]
       }
       const target = focusJobId && !focused.current ? places.find((p) => p.jobs.some((j) => j.id === focusJobId)) : null;
       if (target) { focused.current = true; m.setView([target.lat, target.lng], target.precise ? 12 : 6); setSel(target.id); }
-      else if (places.length && !sel) m.fitBounds(L.latLngBounds(places.map((p) => [p.lat, p.lng] as [number, number])).pad(0.25), { maxZoom: 11 });
+      else if (places.length && !sel && !(radius && center)) m.fitBounds(L.latLngBounds(places.map((p) => [p.lat, p.lng] as [number, number])).pad(0.25), { maxZoom: 11 });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, places]);
+
+  // Draw the distance circle and zoom to it
+  useEffect(() => {
+    if (!ready || !map.current) return;
+    (async () => {
+      const L = (await import("leaflet")).default;
+      circle.current?.remove(); circle.current = null;
+      if (!radius || !center) return;
+      circle.current = L.circle([center.lat, center.lng], { radius: radius * 1609.34, color: "#e11d2e", weight: 1.5, fillOpacity: 0.06, interactive: false }).addTo(map.current!);
+      map.current!.fitBounds(circle.current.getBounds().pad(0.05));
+    })();
+  }, [ready, radius, center]);
 
   // Highlight the selected pin and bring it into view
   useEffect(() => {
@@ -98,6 +149,29 @@ export function JobMap({ places, home, focusJobId = null }: { places: MapPlace[]
 
   return (
     <div className="space-y-3">
+      {/* Distance */}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted font-semibold">Within</span>
+        <select value={radius} aria-label="Distance" className="input !w-auto !py-1.5" onChange={(e) => { const r = Number(e.target.value); setRadius(r); setSel(null); try { localStorage.setItem("map-radius", String(r)); } catch {} }}>
+          {MILES.map((r) => <option key={r} value={r}>{r ? `${r} miles` : "Any distance"}</option>)}
+        </select>
+        <span className="text-muted">of</span>
+        <select value={from} aria-label="From" className="input !w-auto !py-1.5" onChange={(e) => { const f = e.target.value as "home" | "here" | "pick"; setFrom(f); setSel(null); setGeoMsg(f === "pick" && !picked ? "Type a place or postcode, or tap the map" : null); if (f === "here" && !here) locate(); }}>
+          <option value="home">🏠 {origin?.label ?? "Home"}</option>
+          <option value="here">📍 Where I am now</option>
+          <option value="pick">📌 A place I choose{picked ? ` (${picked.label})` : ""}</option>
+        </select>
+        {from === "pick" && (
+          <form className="flex gap-1.5 basis-full" onSubmit={(e) => { e.preventDefault(); findPlace(); }}>
+            <input value={placeQ} onChange={(e) => setPlaceQ(e.target.value)} placeholder="Town, area or postcode (or tap the map)" className="input !py-1.5 flex-1" enterKeyHint="search" />
+            <button className="btn btn-ghost !py-1.5 !text-sm">Set</button>
+          </form>
+        )}
+        {radius > 0 && center && <span className="chip !py-1 tabular-nums">{from === "pick" && picked ? `${picked.label}: ` : ""}{places.reduce((n, p) => n + p.jobs.length, 0)} job{places.reduce((n, p) => n + p.jobs.length, 0) === 1 ? "" : "s"} inside</span>}
+        {radius > 0 && !center && from === "home" && <span className="text-xs text-muted">Add your postcode in Application details to measure from home.</span>}
+        {geoMsg && <span className="text-xs text-muted">{geoMsg}</span>}
+      </div>
+
       {/* Quick jumps */}
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
         <button type="button" className="chip !py-1.5 shrink-0" onClick={() => fly(places)}>🌍 All ({places.reduce((n, p) => n + p.jobs.length, 0)})</button>

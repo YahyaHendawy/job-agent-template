@@ -4,7 +4,8 @@ import { pool } from "@/db";
 import { PageHeader, CATEGORY, ELIG, APP_STATUS } from "@/components/ui";
 import { ListControls } from "@/components/ListControls";
 import { loadPersona, persona, marketOptions } from "@/lib/persona";
-import { placeKeys, lookup, geocodePending } from "@/lib/geo";
+import { placeKeys, lookup, geocodePending, homePoint } from "@/lib/geo";
+import { getDetails } from "@/lib/details";
 import { chance, CHANCE_FLAGS_SQL } from "@/lib/chance";
 import { unanswered } from "@/lib/written";
 import { JobMap, type MapPlace } from "@/components/JobMap";
@@ -65,6 +66,8 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
   const total = (await pool.query(`select count(*)::int n from jobs where not dismissed and listing_status = 'open' and eligibility <> 'ineligible'`)).rows[0].n;
   if (unmapped) after(() => geocodePending(15, 20_000).then(() => undefined).catch(() => undefined)); // new places appear on the next visit
   const H = persona().home;
+  const det = (await getDetails()) as Record<string, any>;
+  const origin = await homePoint(det.postcode, H.city, H.country).catch(() => null);
 
   return (
     <div>
@@ -83,7 +86,7 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
           { name: "starred", label: "Starred", options: [["1", "Starred only"]] },
         ]} />
       <div className="mb-3"><LimitsNote topic="map" max={1} /></div>
-      <JobMap places={list} focusJobId={focus} home={H.city ? { label: H.city, country: H.country } : null} />
+      <JobMap places={list} focusJobId={focus} origin={origin} home={H.city ? { label: H.city, country: H.country } : null} />
       <p className="text-xs text-muted mt-2">
         {mapped} of {rows.length} on the map{remote ? ` · ${remote} remote` : ""}{noLoc ? ` · ${noLoc} with no location in the advert` : ""}{unmapped ? ` · ${unmapped} still being located (usually within 30 minutes)` : ""}.
         {" "}Pins marked ≈ show only the country or area. Map © OpenStreetMap contributors.

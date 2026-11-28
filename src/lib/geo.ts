@@ -134,3 +134,42 @@ export async function pointFor(location: string | null, country: string | null):
   const pts = await lookup(keys);
   return keys.map((k) => pts.get(k)).find(Boolean) ?? null;
 }
+
+/** Where "home" is for distance filters: your postcode (looked up once, cached), else your home city. */
+export async function homePoint(postcode: string | null | undefined, city: string | null | undefined, country: string | null | undefined): Promise<Pt | null> {
+  await ensure();
+  const pc = (postcode ?? "").toUpperCase().replace(/\s+/g, "");
+  if (/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(pc)) {
+    const key = `pc:${pc}`;
+    const hit = (await lookup([key])).get(key);
+    if (hit) return { ...hit, label: `Home (${pc.slice(0, -3)} ${pc.slice(-3)})` };
+    const d = await getJson(`https://api.postcodes.io/postcodes/${pc}`);
+    if (d?.result) {
+      await pool.query(`insert into geocode (key, lat, lng, precise, label, at) values ($1,$2,$3,true,$4,now()) on conflict (key) do update set lat = excluded.lat, lng = excluded.lng, at = now()`,
+        [key, d.result.latitude, d.result.longitude, `${d.result.postcode}`]);
+      return { lat: d.result.latitude, lng: d.result.longitude, precise: true, label: `Home (${d.result.postcode})` };
+    }
+  }
+  const c = city ? await pointFor(city, country ?? null) : null;
+  return c ? { ...c, label: `Home (${city})` } : null;
+}
+
+/** A place or UK postcode you typed (for a distance filter): cached, otherwise one free lookup. */
+export async function findPlace(q: string, country: string | null): Promise<Pt | null> {
+  await ensure();
+  const text = q.trim().slice(0, 80);
+  if (text.length < 2) return null;
+  const pc = text.toUpperCase().replace(/\s+/g, "");
+  if (/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(pc)) return homePoint(pc, null, null).then((p) => (p ? { ...p, label: `${pc.slice(0, -3)} ${pc.slice(-3)}` } : null));
+  const key = `pl:${text.toLowerCase()}|${country ?? ""}`;
+  const inst = (await lookup([key])).get(key);
+  if (inst) return { ...inst, label: text };
+  const names = { UK: "gb", QA: "qa", EG: "eg" } as Record<string, string>;
+  const qs = new URLSearchParams({ q: text, format: "jsonv2", limit: "1", ...(country && names[country] ? { countrycodes: names[country] } : {}) });
+  const d = await getJson(`https://nominatim.openstreetmap.org/search?${qs}`);
+  const hit = Array.isArray(d) ? d[0] : null;
+  if (!hit) return null;
+  await pool.query(`insert into geocode (key, lat, lng, precise, label, at) values ($1,$2,$3,true,$4,now()) on conflict (key) do update set lat = excluded.lat, lng = excluded.lng, at = now()`,
+    [key, Number(hit.lat), Number(hit.lon), text]);
+  return { lat: Number(hit.lat), lng: Number(hit.lon), precise: true, label: text };
+}
