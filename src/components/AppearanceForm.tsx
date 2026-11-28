@@ -102,7 +102,7 @@ export function AppearanceForm({ initial }: { initial: Appearance }) {
       </Block>
 
       <Block title="Bottom bar (phone)">
-        <p className="text-xs text-muted">Pick 2 to 7 tabs. They appear in this order. Everything else is always in ☰ Jump.</p>
+        <p className="text-xs text-muted">Pick 2 to 8 tabs. They appear in this order. Everything else is always in ☰ Jump.</p>
         <div className="grid grid-cols-2 gap-1.5">
           {ALL_TABS.map((t) => {
             const on = a.tabs.includes(t.href);
@@ -110,7 +110,7 @@ export function AppearanceForm({ initial }: { initial: Appearance }) {
               <button key={t.href} type="button" aria-pressed={on} className={`chip !py-2 justify-start ${on ? "jump-on" : ""}`}
                 onClick={() => {
                   const next = on ? a.tabs.filter((x) => x !== t.href) : [...a.tabs, t.href];
-                  if (next.length < 2 || next.length > 7) return;
+                  if (next.length < 2 || next.length > 8) return;
                   set("tabs", ALL_TABS.map((x) => x.href).filter((h) => next.includes(h)));
                 }}>{on ? "✓ " : "+ "}{t.label}</button>
             );

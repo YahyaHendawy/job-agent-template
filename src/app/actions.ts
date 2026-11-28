@@ -482,7 +482,7 @@ export async function saveAppearance(json: string) {
   const out: any = {};
   for (const k of Object.keys(D)) {
     if (k === "home") { out.home = Object.fromEntries(Object.keys(D.home).map((h) => [h, typeof v.home?.[h] === "boolean" ? v.home[h] : D.home[h]])); continue; }
-    if (k === "tabs") { const t = Array.isArray(v.tabs) ? v.tabs.filter((x: string) => ALL_TABS.some((a) => a.href === x)) : []; out.tabs = t.length >= 2 ? t.slice(0, 7) : D.tabs; continue; }
+    if (k === "tabs") { const t = Array.isArray(v.tabs) ? v.tabs.filter((x: string) => ALL_TABS.some((a) => a.href === x)) : []; out.tabs = t.length >= 2 ? t.slice(0, 8) : D.tabs; continue; }
     if (typeof D[k] === "boolean") out[k] = typeof v[k] === "boolean" ? v[k] : D[k];
     else out[k] = typeof v[k] === "string" ? String(v[k]).slice(0, 40) : D[k];
   }
@@ -681,4 +681,14 @@ export async function toggleCvItem(id: string) {
   const r = await pool.query(`update cv_additions set include = not include where id = $1 returning id::text, section, kind, sublist, org, location, role, dates, bullets, label, text, include, created_at`, [id]);
   if (r.rows[0]) await syncProfile(r.rows[0], r.rows[0].include ? "add" : "remove");
   revalidatePath("/cv");
+}
+
+/** Long term: tick an employability item. */
+export async function toggleLongTerm(id: string) {
+  await requireUser();
+  const r = await pool.query(`select value from settings where key = 'longTerm'`);
+  const done: string[] = r.rows[0]?.value?.done ?? [];
+  await pool.query(`insert into settings (key, value, updated_at) values ('longTerm', $1, now()) on conflict (key) do update set value = excluded.value, updated_at = now()`,
+    [JSON.stringify({ done: done.includes(id) ? done.filter((x) => x !== id) : [...done, id].slice(0, 100) })]);
+  revalidatePath("/long-term");
 }

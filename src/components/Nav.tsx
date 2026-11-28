@@ -8,6 +8,7 @@ const TABS = [
   { href: "/map", label: "Map", d: "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zm0 0v14m6-12v14" },
   { href: "/applications", label: "Applications", short: "Apps", d: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm6 1.5V9h4.5M8 13h8M8 17h6" },
   { href: "/todo", label: "Solo", d: "M9 4h6v3H9zM8 5.5H5.5V21h13V5.5H16M8.5 14l2.5 2.5 4.5-5" },
+  { href: "/long-term", label: "Long term", d: "M3 17l6-6 4 4 8-8M15 7h6v6" },
   { href: "/emails", label: "Emails", d: "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zm0 1 8 6 8-6" },
   { href: "/cv", label: "My CV", desktopOnly: true, d: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2 9h6m-6 4h6m-6-8h2" },
   { href: "/work", label: "My job", desktopOnly: true, d: "M9 6V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1h4a2 2 0 0 1 2 2v4H3V8a2 2 0 0 1 2-2zm-6 8h18v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm8-1v2h2v-2" },
@@ -38,7 +39,7 @@ export function Nav({ approvals, todo = 0, tabs, labels = true }: { approvals: n
       <nav className="md:hidden pin-bottom z-40 border-t border-line glass safe-bottom">
         <div className="grid" style={{ gridTemplateColumns: `repeat(${phone.length}, minmax(0, 1fr))` }}>
           {phone.map((t) => (
-            <Link key={t.href} href={t.href} className={`relative flex flex-col items-center gap-0.5 pt-2 pb-1 text-[10px] font-semibold ${active(t.href) ? "tab-active" : "text-muted"}`}>
+            <Link key={t.href} href={t.href} className={`relative flex flex-col items-center gap-0.5 pt-2 pb-1 text-[10px] leading-tight text-center whitespace-nowrap font-semibold ${active(t.href) ? "tab-active" : "text-muted"}`}>
               <Icon d={t.d} />{labels && ("short" in t && phone.length > 5 ? t.short : t.label)}
               {badge(t.href) > 0 && (
                 <span className="absolute top-1 right-[22%] min-w-4 h-4 px-1 rounded-full bg-bad text-white text-[10px] grid place-items-center">{badge(t.href) > 99 ? "99+" : badge(t.href)}</span>

@@ -126,3 +126,11 @@ async function lookupPending(maxPlaces: number, budgetMs: number) {
   }
   return n;
 }
+
+/** The map point for one job (first place it lists), if it's been located. */
+export async function pointFor(location: string | null, country: string | null): Promise<Pt | null> {
+  const keys = placeKeys(location, country);
+  if (!keys.length) return null;
+  const pts = await lookup(keys);
+  return keys.map((k) => pts.get(k)).find(Boolean) ?? null;
+}

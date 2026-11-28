@@ -11,6 +11,8 @@ import { chance } from "@/lib/chance";
 import { applicantsModel } from "@/lib/applicants";
 import { ApplicantsCounter } from "@/components/Applicants";
 import { RecruiterEmail } from "@/components/RecruiterEmail";
+import { MiniMap } from "@/components/MiniMap";
+import { pointFor } from "@/lib/geo";
 import { APP_STATUS, CATEGORY, ELIG, fmtTime, fmtDate, timeAgo } from "@/components/ui";
 import { markSubmitted, setApplicationStatus, decideYes, decideNo, decideLater, reconsider } from "@/app/actions";
 import { Markdown } from "@/components/Markdown";
@@ -103,6 +105,7 @@ export default async function AppDetail({ params, searchParams }: { params: Prom
   const reqCount = { ok: reqs.filter((q) => q.evidence === "verified").length, gap: reqs.filter((q) => q.evidence === "missing").length };
   const applyHref = a.application_url ? `${a.application_url.split("#")[0]}#jobagent=${a.id}` : null;
   const checking = a.status === "approved" && !notes.advertCheck && a.approved_at && Date.now() - Date.parse(a.approved_at) < 60_000;
+  const where = await pointFor(a.location, a.country);
   let n = 0;
 
   return (
@@ -198,6 +201,11 @@ export default async function AppDetail({ params, searchParams }: { params: Prom
       {["awaiting_approval", "approved"].includes(a.status) && <LimitsNote topic="apply" max={4} />}
 
       {!pre && <div id="stage-help" className="scroll-mt-20"><StageGuide app={a} rejectionEmailId={rejection} /></div>}
+
+      <Section n={++n} title="Where it is">
+        {where ? <MiniMap lat={where.lat} lng={where.lng} label={where.label} precise={where.precise} href={`/map?focus=${a.job_id}`} directions={where.precise ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(a.location ?? where.label)}` : null} />
+          : <p className="text-sm text-muted">{/remote/i.test(a.location ?? "") ? "🌐 Remote: no fixed place." : a.location ? `📍 ${a.location}: not located on the map yet (usually within 30 minutes).` : "The advert doesn't give a location."}</p>}
+      </Section>
 
       <Section n={++n} title="At a glance">
         <dl className="divide-y divide-line">

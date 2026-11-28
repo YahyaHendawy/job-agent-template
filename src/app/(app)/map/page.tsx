@@ -30,12 +30,14 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
   else if (sp.stage === "going") where.push(`a.status = 'approved'`);
   else if (sp.stage === "sent") where.push(`a.status in ('submitted','assessment','interview','offer')`);
   if (sp.starred) where.push(`j.starred`);
+  // Opened from a job or application: always include it and fly to it
+  const focus = /^[0-9a-f-]{36}$/.test(sp.focus ?? "") ? sp.focus : null;
 
   const r = await pool.query(
     `select j.id, j.title, j.employer, j.location, j.country, j.category, j.match_score, j.eligibility, j.deadline, j.salary, j.discovered_at, ${CHANCE_FLAGS_SQL} as description, j.missing_evidence,
             s.kind as source_kind, a.id as app_id, a.status, a.answers, a.missing_info, a.written, a.form_questions
      from jobs j left join sources s on s.id = j.source_id left join applications a on a.job_id = j.id
-     where ${where.join(" and ")} order by j.match_score desc limit 600`, args);
+     where ${focus ? `(${where.join(" and ")}) or j.id = $${args.length + 1}` : where.join(" and ")} order by j.match_score desc limit 600`, focus ? [...args, focus] : args);
   let rows = r.rows.map((j) => ({ ...j, ch: chance({ ...j, missing_info: j.missing_info ?? j.missing_evidence, unanswered: j.app_id ? unanswered(j).length : null }) }));
   if (sp.chance) rows = rows.filter((j) => sp.chance === "strong" ? j.ch.pct >= 18 : sp.chance === "possible" ? j.ch.pct >= 8 && j.ch.pct < 18 : j.ch.pct < 8);
 
@@ -81,7 +83,7 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
           { name: "starred", label: "Starred", options: [["1", "Starred only"]] },
         ]} />
       <div className="mb-3"><LimitsNote topic="map" max={1} /></div>
-      <JobMap places={list} home={H.city ? { label: H.city, country: H.country } : null} />
+      <JobMap places={list} focusJobId={focus} home={H.city ? { label: H.city, country: H.country } : null} />
       <p className="text-xs text-muted mt-2">
         {mapped} of {rows.length} on the map{remote ? ` · ${remote} remote` : ""}{noLoc ? ` · ${noLoc} with no location in the advert` : ""}{unmapped ? ` · ${unmapped} still being located (usually within 30 minutes)` : ""}.
         {" "}Pins marked ≈ show only the country or area. Map © OpenStreetMap contributors.

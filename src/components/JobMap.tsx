@@ -17,7 +17,8 @@ const COUNTRY: Record<string, string> = { UK: "🇬🇧 UK", QA: "🇶🇦 Qatar
 const daysTo = (d: string | null) => (d ? Math.ceil((Date.parse(d) - Date.now()) / 86400000) : null);
 
 /** Interactive map: pinch/scroll to zoom, tap a pin to see its jobs, jump straight to any job. Free dark map tiles, no key. */
-export function JobMap({ places, home }: { places: MapPlace[]; home: { label: string; country: string } | null }) {
+export function JobMap({ places, home, focusJobId = null }: { places: MapPlace[]; home: { label: string; country: string } | null; focusJobId?: string | null }) {
+  const focused = useRef(false);
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LMap | null>(null);
   const markers = useRef<Map<string, Marker>>(new Map());
@@ -74,7 +75,9 @@ export function JobMap({ places, home }: { places: MapPlace[]; home: { label: st
           .addTo(m);
         markers.current.set(p.id, mk);
       }
-      if (places.length && !sel) m.fitBounds(L.latLngBounds(places.map((p) => [p.lat, p.lng] as [number, number])).pad(0.25), { maxZoom: 11 });
+      const target = focusJobId && !focused.current ? places.find((p) => p.jobs.some((j) => j.id === focusJobId)) : null;
+      if (target) { focused.current = true; m.setView([target.lat, target.lng], target.precise ? 12 : 6); setSel(target.id); }
+      else if (places.length && !sel) m.fitBounds(L.latLngBounds(places.map((p) => [p.lat, p.lng] as [number, number])).pad(0.25), { maxZoom: 11 });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, places]);
@@ -118,7 +121,7 @@ export function JobMap({ places, home }: { places: MapPlace[]; home: { label: st
               <button type="button" className="btn btn-ghost !py-1 !px-2 !text-xs" aria-label="Close" onClick={() => setSel(null)}>✕</button>
             </div>
             <ul className="overflow-y-auto divide-y divide-line -mx-1 px-1">
-              {selected.jobs.map((j) => {
+              {[...selected.jobs].sort((x, y) => Number(y.id === focusJobId) - Number(x.id === focusJobId)).map((j) => {
                 const d = daysTo(j.deadline);
                 return (
                   <li key={j.id} className="py-2">

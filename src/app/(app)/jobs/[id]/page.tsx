@@ -5,6 +5,8 @@ import { pool } from "@/db";
 import { Score, EligChip, CATEGORY, fmtDate, timeAgo } from "@/components/ui";
 import { prepareApplicationAction, toggleJobFlag } from "@/app/actions";
 import { ChanceView } from "@/components/Chance";
+import { MiniMap } from "@/components/MiniMap";
+import { pointFor } from "@/lib/geo";
 import { chance } from "@/lib/chance";
 import { applicantsModel } from "@/lib/applicants";
 import { ApplicantsCounter } from "@/components/Applicants";
@@ -19,6 +21,7 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
      from jobs j left join sources s on s.id = j.source_id left join applications a on a.job_id = j.id where j.id = $1`, [id]);
   const j = r.rows[0];
   if (!j) notFound();
+  const where = await pointFor(j.location, j.country);
   const stale = !j.last_verified_at || Date.now() - new Date(j.last_verified_at).getTime() > 48 * 3600_000;
 
   return (
@@ -58,6 +61,12 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
           <form action={toggleJobFlag.bind(null, j.id, "dismissed")}><button className="btn btn-ghost">{j.dismissed ? "Restore" : "Dismiss"}</button></form>
         </div>
       </div>
+
+      <section className="card p-4">
+        <h2 className="font-bold mb-3">Where it is</h2>
+        {where ? <MiniMap lat={where.lat} lng={where.lng} label={where.label} precise={where.precise} href={`/map?focus=${j.id}`} directions={where.precise ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(j.location ?? where.label)}` : null} />
+          : <p className="text-sm text-muted">{/remote/i.test(j.location ?? "") ? "🌐 Remote: no fixed place." : j.location ? `📍 ${j.location}: not located on the map yet (usually within 30 minutes).` : "The advert doesn't give a location."}</p>}
+      </section>
 
       <section className="card p-4">
         <h2 className="font-bold mb-3">Chance of getting it</h2>
