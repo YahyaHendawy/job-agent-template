@@ -103,3 +103,11 @@ test("vague locations keep the known country; drivers need a licence", () => {
   assert.equal(cf.relevant, true);
   assert.equal(evaluate({ title: "Weekend Collection Driver - Dartford", employer: "X", location: "DA15XT, United Kingdom", description: "part time" }, null, { aggregatorQuery: true }).relevant, false);
 });
+
+test("Jooble stays inside its free daily allowance", async () => {
+  const { joobleWithinBudget, JOOBLE_DAILY_LIMIT } = await import("../src/connectors/index");
+  assert.ok(JOOBLE_DAILY_LIMIT < 100);
+  assert.equal(joobleWithinBudget(1), true);
+  assert.equal(joobleWithinBudget(JOOBLE_DAILY_LIMIT), true);
+  assert.equal(joobleWithinBudget(JOOBLE_DAILY_LIMIT + 1), false);
+});

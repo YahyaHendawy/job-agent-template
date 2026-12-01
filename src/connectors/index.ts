@@ -307,6 +307,21 @@ const breezy: Fetcher = async (s) => {
   }));
 };
 
+/** Jooble free keys allow 100 requests a day per country portal; we use at most JOOBLE_DAILY_LIMIT (counted per UTC day). */
+export const JOOBLE_DAILY_LIMIT = 85;
+export const joobleWithinBudget = (usedToday: number, limit = JOOBLE_DAILY_LIMIT) => usedToday <= limit;
+async function joobleBudgetOk(country: string): Promise<boolean> {
+  const day = new Date().toISOString().slice(0, 10);
+  const r = await pool.query(
+    `insert into settings (key, value) values ($1, jsonb_build_object('day', $2::text, 'n', 1))
+     on conflict (key) do update set value = case when settings.value->>'day' = $2::text
+       then jsonb_build_object('day', $2::text, 'n', coalesce((settings.value->>'n')::int, 0) + 1)
+       else jsonb_build_object('day', $2::text, 'n', 1) end, updated_at = now()
+     returning (value->>'n')::int n`, [`joobleUsage${country.toUpperCase()}`, day],
+  ).catch(() => ({ rows: [{ n: 0 }] }));
+  return joobleWithinBudget(r.rows[0].n);
+}
+
 /** Jooble official REST API (free; one key per country portal, 100 requests/day). One source row = one saved search. */
 const jooble: Fetcher = async (s) => {
   const c = s.config ?? {};
@@ -314,13 +329,23 @@ const jooble: Fetcher = async (s) => {
   const key = keys[joobleKeyName(c.country ?? "UK")];
   if (!key) throw new Error(`Jooble ${c.country ?? "UK"} key not set (Settings → Job sites)`);
   const host = `${COUNTRIES[c.country ?? "UK"]?.jooble ?? "uk"}.jooble.org`; // each key belongs to its country portal
-  // Up to 3 pages (150 results) per search.
+  // Up to 3 pages (150 results) per search, within the key's free daily allowance (stops the HTTP 429s).
   const all: any[] = [];
   for (let page = 1; page <= 3; page++) {
-    const d = await getJson(`https://${host}/api/${encodeURIComponent(key)}`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ keywords: c.keywords ?? "", location: c.location ?? "", page: String(page), ResultOnPage: "50" }),
-    });
+    if (!(await joobleBudgetOk(c.country ?? "UK"))) {
+      if (page === 1) console.log(`[jooble] daily allowance used for ${c.country ?? "UK"}; skipping ${s.token} until tomorrow`);
+      break; // aggregators never close missing jobs, so an empty/partial result is safe
+    }
+    let d: any;
+    try {
+      d = await getJson(`https://${host}/api/${encodeURIComponent(key)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keywords: c.keywords ?? "", location: c.location ?? "", page: String(page), ResultOnPage: "50" }),
+      });
+    } catch (e) {
+      if (e instanceof HttpError && e.status === 429 && all.length) break; // keep the pages we already have
+      throw e;
+    }
     const got = d.jobs ?? [];
     all.push(...got);
     if (got.length < 50 || all.length >= (d.totalCount ?? 0)) break;

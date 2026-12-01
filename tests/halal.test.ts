@@ -44,3 +44,11 @@ test("shop warning only for shop-floor roles; client names in adverts don't coun
   assert.equal(j("Software Engineering Intern", "Databricks", "Customers include Tesco, Lidl and Ocado.").warnings.length, 0);
   assert.ok(j("Customer Assistant", "Lidl").warnings.length > 0);
 });
+
+test("fortune telling and occult services are blocked, psychology is fine", () => {
+  assert.equal(j("Psychic Tarot Readers & Chat Operatives – Work from Home", "Trusted Psychics").blocked, true);
+  assert.equal(j("Chat Operative", "Acme Lines", "Join our UK psychic chat service").blocked, true);
+  assert.equal(j("Content Writer", "Daily Horoscopes Ltd").blocked, true);
+  for (const [t, e] of [["Assistant Psychologist", "NHS"], ["Psychology Research Intern", "UCL"], ["Electronics Intern", "Mediumwave Systems"]] as const) assert.equal(j(t, e).blocked, false, `${t} @ ${e}`);
+  assert.equal(halalCheck({ title: "Tarot Reader", employer: "X" }, { ...HALAL_DEFAULTS, occult: false }).blocked, false);
+});

@@ -4,7 +4,7 @@
  * - FLAG: grey areas (e.g. a supermarket checkout that may sell alcohol). Shown with a ⚠️ reason so the owner decides.
  * When the filter is on, each category can be switched off in Settings → Halal filter (all on by default).
  */
-export type HalalCategory = "alcohol" | "gambling" | "pork" | "riba" | "insurance" | "tobacco" | "adult";
+export type HalalCategory = "alcohol" | "gambling" | "pork" | "riba" | "insurance" | "tobacco" | "adult" | "occult";
 export const HALAL_CATEGORIES: { key: HalalCategory; label: string; what: string }[] = [
   { key: "alcohol", label: "Alcohol", what: "Pubs, bars, breweries, wine & spirits companies, bar staff roles" },
   { key: "gambling", label: "Gambling", what: "Betting shops, bookmakers, casinos, lotteries, online gaming/sportsbook" },
@@ -13,11 +13,12 @@ export const HALAL_CATEGORIES: { key: HalalCategory; label: string; what: string
   { key: "insurance", label: "Conventional insurance", what: "Insurers and underwriting roles (takaful is allowed)" },
   { key: "tobacco", label: "Tobacco & vaping", what: "Tobacco and vape companies and shops" },
   { key: "adult", label: "Adult & immoral entertainment", what: "Adult entertainment, strip clubs, escort services" },
+  { key: "occult", label: "Fortune telling & occult", what: "Psychics, tarot, astrology/horoscopes, clairvoyants and similar reading services" },
 ];
 export type HalalSettings = Record<HalalCategory, boolean> & { flagGreyAreas: boolean };
-export const HALAL_DEFAULTS: HalalSettings = { alcohol: true, gambling: true, pork: true, riba: true, insurance: true, tobacco: true, adult: true, flagGreyAreas: true };
+export const HALAL_DEFAULTS: HalalSettings = { alcohol: true, gambling: true, pork: true, riba: true, insurance: true, tobacco: true, adult: true, occult: true, flagGreyAreas: true };
 /** Used when the owner hasn't switched the halal filter on. */
-export const HALAL_OFF: HalalSettings = { alcohol: false, gambling: false, pork: false, riba: false, insurance: false, tobacco: false, adult: false, flagGreyAreas: false };
+export const HALAL_OFF: HalalSettings = { alcohol: false, gambling: false, pork: false, riba: false, insurance: false, tobacco: false, adult: false, occult: false, flagGreyAreas: false };
 
 const w = (s: string) => new RegExp(`(^|[^a-z])(${s})($|[^a-z])`, "i");
 
@@ -30,6 +31,7 @@ const EMPLOYER: Record<HalalCategory, RegExp> = {
   insurance: w("insurance|insurer|assurance|underwriters?|aviva|axa|allianz|admiral|direct line|legal (and|&) general|zurich|prudential|lv=|hiscox|chubb|lloyd'?s of london|qatar insurance|qic|misr insurance"),
   tobacco: w("tobacco|vape|vaping|vapes|e-?cigarettes?|cigarettes?|philip morris|british american tobacco|bat group|imperial brands|jti|japan tobacco|vuse|elf ?bar|totally wicked"),
   adult: w("adult entertainment|strip club|gentlemen'?s club|escort|onlyfans|playboy|ann summers"),
+  occult: w("psychics?|tarot|astrology|astrologers?|horoscopes?|clairvoyants?|fortune ?tell(ers?|ing)|spirit(ual)? mediums?|palmist(ry|s)?|mystic (meg|lines?)"),
 };
 // Islamic finance is fine: overrides the riba / insurance employer match
 const ISLAMIC = w("islamic|takaful|sharia|shariah|al rayan|qib|qatar islamic bank|dukhan bank|masraf al rayan|qiib|faisal islamic|abu dhabi islamic|adib|kuwait finance house|bank of london and the middle east|gatehouse|tamara|wahed|qardus|ethis");
@@ -43,12 +45,14 @@ const TITLE: Record<HalalCategory, RegExp> = {
   insurance: w("insurance|underwrit\\w*|claims handler|actuar\\w*|loss adjuster"),
   tobacco: w("tobacco|vape|vaping|cigarette"),
   adult: w("dancer.{0,15}(club|adult)|escort|adult content"),
+  occult: w("psychics?|tarot|astrolog\\w*|horoscopes?|clairvoyants?|fortune ?tell(ers?|ing)|spirit(ual)? (mediums?|readers?)|palm reader|card readers?.{0,15}(psychic|tarot)"),
 };
 // Clear wording in the advert itself
 const DESC_BLOCK: Partial<Record<HalalCategory, RegExp>> = {
   alcohol: /\b(pouring|serving|selling) (alcohol|beer|wine|spirits|cocktails)\b|\bpersonal licen[cs]e holder\b|\bcocktail menu\b|\bbar work\b/i,
   gambling: /\b(gambling|betting) (company|operator|industry|shop)\b|\bonline casino\b|\bsports betting\b/i,
   pork: /\b(pork|bacon) (products|processing|production)\b/i,
+  occult: /\b(psychic|tarot|clairvoyant|astrology) (readings?|readers?|services?|line|chat)\b/i,
 };
 // Grey areas → ⚠️ warning, not a block
 const SHOP_FLOOR = w("customer assistant|team member|cashier|checkout|till|sales assistant|store assistant|shop assistant|customer team|retail assistant|night (shift|team)|delivery driver|rider|picker|warehouse operative|shift (leader|manager)|store colleague|general assistant");
