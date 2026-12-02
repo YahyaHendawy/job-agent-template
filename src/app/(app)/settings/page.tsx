@@ -1,4 +1,5 @@
 import { getBlockedList } from "@/lib/blocked";
+import { many } from "@/lib/filters";
 import { loadPersona } from "@/lib/persona";
 import { vapidKeys } from "@/lib/keys";
 import { HALAL_CATEGORIES, HALAL_DEFAULTS } from "@/lib/halal";
@@ -37,12 +38,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const AGG = ["reed", "adzuna", "jooble", "careerjet"];
   let srcRows = sources.rows.filter((s) => {
     if (sp.q && !`${s.employer} ${s.token} ${s.kind}`.toLowerCase().includes(sp.q.toLowerCase())) return false;
-    if (sp.kind === "board" && AGG.includes(s.kind)) return false;
-    if (sp.kind && sp.kind !== "board" && s.kind !== sp.kind) return false;
-    if (sp.state === "on" && !s.enabled) return false;
-    if (sp.state === "off" && s.enabled) return false;
-    if (sp.state === "failing" && !(s.enabled && s.last_status && s.last_status !== "ok")) return false;
-    if (sp.state === "ok" && !(s.enabled && s.last_status === "ok")) return false;
+    const ks = many(sp.kind), sts = many(sp.state);
+    if (ks.length && !ks.some((k) => (k === "board" ? !AGG.includes(s.kind) : s.kind === k))) return false;
+    const STATE: Record<string, boolean> = { on: s.enabled, off: !s.enabled, failing: !!(s.enabled && s.last_status && s.last_status !== "ok"), ok: !!(s.enabled && s.last_status === "ok") };
+    if (sts.length && !sts.some((k) => STATE[k])) return false;
     return true;
   });
   const by: Record<string, (a: any, b: any) => number> = {

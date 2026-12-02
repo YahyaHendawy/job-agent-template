@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { many, either, chanceOk } from "@/lib/filters";
 import { after } from "next/server";
 import { pool } from "@/db";
 import { PageHeader, CATEGORY, ELIG, APP_STATUS } from "@/components/ui";
@@ -20,16 +21,15 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
   const where: string[] = ["not j.dismissed", "j.listing_status = 'open'"], args: unknown[] = [];
   const add = (sql: string, v: unknown) => { args.push(v); where.push(sql.replaceAll("?", `$${args.length}`)); };
   if (sp.q) add(`(j.title ilike ? or j.employer ilike ? or j.location ilike ?)`, `%${sp.q}%`);
-  if (sp.category) add(`j.category = ?`, sp.category);
-  if (sp.country) add(`j.country = ?`, sp.country);
-  if (!sp.elig) where.push(`j.eligibility <> 'ineligible'`); else if (sp.elig !== "any") add(`j.eligibility = ?`, sp.elig);
+  if (sp.category) add(`j.category = any(?)`, many(sp.category));
+  if (sp.country) add(`j.country = any(?)`, many(sp.country));
+  const el = many(sp.elig);
+  if (!el.length) where.push(`j.eligibility <> 'ineligible'`);
+  else if (!el.includes("any")) add(el.includes("can") ? `(j.eligibility <> 'ineligible' or j.eligibility = any(?))` : `j.eligibility = any(?)`, el.filter((k) => k !== "can"));
   if (sp.match) add(`j.match_score >= ?`, Number(sp.match) || 0);
-  if (sp.closing) add(`j.deadline between now() and now() + (? || ' days')::interval`, sp.closing);
+  const cl = either(sp.closing, { "7": "j.deadline between now() and now() + interval '7 days'", "30": "j.deadline between now() and now() + interval '30 days'", "has": "j.deadline is not null", "none": "j.deadline is null" }); if (cl) where.push(cl);
   if (sp.found) add(`j.discovered_at > now() - (? || ' days')::interval`, sp.found);
-  if (sp.stage === "none") where.push(`a.id is null`);
-  else if (sp.stage === "decide") where.push(`a.status = 'awaiting_approval'`);
-  else if (sp.stage === "going") where.push(`a.status = 'approved'`);
-  else if (sp.stage === "sent") where.push(`a.status in ('submitted','assessment','interview','offer')`);
+  const st = either(sp.stage, { none: "a.id is null", decide: "a.status = 'awaiting_approval'", going: "a.status = 'approved'", sent: "a.status in ('submitted','assessment','interview','offer')" }); if (st) where.push(st);
   if (sp.starred) where.push(`j.starred`);
   // Opened from a job or application: always include it and fly to it
   const focus = /^[0-9a-f-]{36}$/.test(sp.focus ?? "") ? sp.focus : null;
@@ -40,7 +40,7 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
      from jobs j left join sources s on s.id = j.source_id left join applications a on a.job_id = j.id
      where ${focus ? `(${where.join(" and ")}) or j.id = $${args.length + 1}` : where.join(" and ")} order by j.match_score desc limit 600`, focus ? [...args, focus] : args);
   let rows = r.rows.map((j) => ({ ...j, ch: chance({ ...j, missing_info: j.missing_info ?? j.missing_evidence, unanswered: j.app_id ? unanswered(j).length : null }) }));
-  if (sp.chance) rows = rows.filter((j) => sp.chance === "strong" ? j.ch.pct >= 18 : sp.chance === "possible" ? j.ch.pct >= 8 && j.ch.pct < 18 : j.ch.pct < 8);
+  if (sp.chance) rows = rows.filter((j) => chanceOk(sp.chance, j.ch.pct));
 
   const keysOf = rows.map((j) => ({ j, keys: placeKeys(j.location, j.country) }));
   const pts = await lookup(keysOf.flatMap((x) => x.keys));
@@ -80,9 +80,9 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
           { name: "chance", label: "Chance of getting it", options: [["strong", "Good or strong (18%+)"], ["possible", "Possible (8–17%)"], ["long", "Long shot (under 8%)"]] },
           { name: "stage", label: "Application", options: [["none", "Not prepared yet"], ["decide", "To decide"], ["going", "Going ahead"], ["sent", "Sent or further"]] },
           { name: "elig", label: "Eligibility", all: "Can apply (default)", options: [["any", "Everything, incl. ineligible"], ...Object.entries(ELIG).map(([k, v]) => [k, v.label] as [string, string])] },
-          { name: "match", label: "Match", options: [["80", "80%+"], ["60", "60%+"], ["40", "40%+"]] },
+          { name: "match", label: "Match", single: true, options: [["80", "80%+"], ["60", "60%+"], ["40", "40%+"]] },
           { name: "closing", label: "Deadline", options: [["7", "Closes within 7 days"], ["30", "Closes within 30 days"]] },
-          { name: "found", label: "Found", options: [["1", "Last 24 hours"], ["7", "Last 7 days"], ["30", "Last 30 days"]] },
+          { name: "found", label: "Found", single: true, options: [["1", "Last 24 hours"], ["7", "Last 7 days"], ["30", "Last 30 days"]] },
           { name: "starred", label: "Starred", options: [["1", "Starred only"]] },
         ]} />
       <div className="mb-3"><LimitsNote topic="map" max={1} /></div>

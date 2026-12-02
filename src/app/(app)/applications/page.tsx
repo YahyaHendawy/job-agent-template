@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { many, either, chanceOk } from "@/lib/filters";
 import { CompareToggle } from "@/components/Compare";
 import { pool } from "@/db";
 import { loadPersona, persona, homeCitySql, marketOptions } from "@/lib/persona";
@@ -37,15 +38,13 @@ export default async function Applications({ searchParams }: { searchParams: Pro
   const add = (sql: string, v: unknown) => { args.push(v); where.push(sql.replaceAll("?", `$${args.length}`)); };
   if (term) add(`(j.title ilike ? or j.employer ilike ? or j.location ilike ?)`, `%${term}%`);
   else add(`a.status = any(?)`, cur[2]);
-  if (sp.category) add(`j.category = ?`, sp.category);
-  if (sp.country) add(`j.country = ?`, sp.country);
+  if (sp.category) add(`j.category = any(?)`, many(sp.category));
+  if (sp.country) add(`j.country = any(?)`, many(sp.country));
   if (sp.london) where.push(homeCitySql());
   if (sp.match) add(`j.match_score >= ?`, Number(sp.match) || 0);
-  if (sp.elig) add(`j.eligibility = ?`, sp.elig);
-  if (sp.closing === "7" || sp.closing === "30") add(`j.deadline between now() and now() + (? || ' days')::interval`, sp.closing);
-  if (sp.closing === "has") where.push(`j.deadline is not null`);
-  if (sp.answers === "yes") where.push(`jsonb_array_length(coalesce(a.written, '[]'::jsonb)) > 0`);
-  if (sp.answers === "no") where.push(`jsonb_array_length(coalesce(a.written, '[]'::jsonb)) = 0`);
+  if (sp.elig) add(`j.eligibility = any(?)`, many(sp.elig));
+  const cl = either(sp.closing, { "7": "j.deadline between now() and now() + interval '7 days'", "30": "j.deadline between now() and now() + interval '30 days'", "has": "j.deadline is not null" }); if (cl) where.push(cl);
+  const an = either(sp.answers, { yes: "jsonb_array_length(coalesce(a.written, '[]'::jsonb)) > 0", no: "jsonb_array_length(coalesce(a.written, '[]'::jsonb)) = 0" }); if (an) where.push(an);
   const ORDER: Record<string, string> = {
     smart: "(j.deadline is not null and j.deadline > now()) desc, j.deadline asc nulls last, j.match_score desc",
     match: "j.match_score desc", match_asc: "j.match_score asc", deadline: "j.deadline asc nulls last", deadline_desc: "j.deadline desc nulls last",
@@ -61,8 +60,8 @@ export default async function Applications({ searchParams }: { searchParams: Pro
   // Recommendation (✅/👍/🤔/⚠️) is worked out per application, so it is filtered and sorted here.
   const RANK: Record<string, number> = { good: 0, ok: 1, warn: 2, bad: 3 };
   let rows = r.rows.map((a) => ({ ...a, v: verdict(a), ch: chance({ ...a, unanswered: unanswered(a).length }) }));
-  if (sp.verdict) rows = rows.filter((a) => a.v.tone === sp.verdict);
-  if (sp.chance) rows = rows.filter((a) => sp.chance === "strong" ? a.ch.pct >= 18 : sp.chance === "possible" ? a.ch.pct >= 8 && a.ch.pct < 18 : a.ch.pct < 8);
+  if (sp.verdict) rows = rows.filter((a) => many(sp.verdict).includes(a.v.tone));
+  if (sp.chance) rows = rows.filter((a) => chanceOk(sp.chance, a.ch.pct));
   if (sortKey === "chance") rows.sort((x, y) => y.ch.pct - x.ch.pct || (y.match_score ?? 0) - (x.match_score ?? 0));
   if (sortKey === "verdict") rows.sort((x, y) => RANK[x.v.tone] - RANK[y.v.tone] || (y.match_score ?? 0) - (x.match_score ?? 0));
   const daysLeft = (d: string | null) => (d ? Math.ceil((Date.parse(d) - Date.now()) / 86400000) : null);
@@ -79,7 +78,7 @@ export default async function Applications({ searchParams }: { searchParams: Pro
           { name: "category", label: "Type", options: Object.entries(CATEGORY) },
           { name: "country", label: "Country", options: marketOptions() },
           ...(persona().home.city ? [{ name: "london", label: "Location", options: [["1", `${persona().home.city} only`]] as [string, string][] }] : []),
-          { name: "match", label: "Match", options: [["80", "80%+"], ["60", "60%+"], ["40", "40%+"]] },
+          { name: "match", label: "Match", single: true, options: [["80", "80%+"], ["60", "60%+"], ["40", "40%+"]] },
           { name: "closing", label: "Deadline", options: [["7", "Closes within 7 days"], ["30", "Closes within 30 days"], ["has", "Has a deadline"]] },
           { name: "elig", label: "Eligibility", options: Object.entries(ELIG).filter(([k]) => k !== "ineligible").map(([k, v]) => [k, v.label] as [string, string]) },
           { name: "answers", label: "Your answers", options: [["yes", "Some written"], ["no", "None written yet"]] },

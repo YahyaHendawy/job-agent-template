@@ -1,4 +1,5 @@
 import { pool } from "@/db";
+import { many } from "@/lib/filters";
 import { LiveFeed } from "@/components/LiveFeed";
 import { PageHeader } from "@/components/ui";
 import { ListControls } from "@/components/ListControls";
@@ -18,8 +19,8 @@ export default async function Activity({ searchParams }: { searchParams: Promise
   const where: string[] = ["true"], args: unknown[] = [];
   const add = (sql: string, v: unknown) => { args.push(v); where.push(sql.replaceAll("?", `$${args.length}`)); };
   if (term) add(`(title ilike ? or body ilike ?)`, `%${term}%`);
-  if (sp.level) add(`level = ?`, sp.level);
-  if (sp.kind && GROUPS[sp.kind]) add(`type = any(?)`, GROUPS[sp.kind]);
+  if (sp.level) add(`level = any(?)`, many(sp.level));
+  const kinds = many(sp.kind).flatMap((k) => GROUPS[k] ?? []); if (kinds.length) add(`type = any(?)`, kinds);
   if (sp.when) add(`ts > now() - (? || ' hours')::interval`, sp.when);
   if (sp.importance) add(`importance = any(?)`, sp.importance === "urgent" ? ["urgent"] : ["important", "urgent"]);
   if (sp.notified === "yes") where.push(`exists (select 1 from push_deliveries d where d.event_id = events.id and d.status = 'sent')`);
@@ -45,8 +46,8 @@ export default async function Activity({ searchParams }: { searchParams: Promise
         filters={[
           { name: "kind", label: "About", options: [["needs", "Things that need you"], ["applications", "Applications"], ["employers", "Employer replies"], ["searching", "Searching"], ["system", "System & errors"]] },
           { name: "level", label: "Result", options: [["success", "Successes"], ["info", "Info"], ["warning", "Retries & warnings"], ["error", "Failures"]] },
-          { name: "when", label: "When", options: [["1", "Last hour"], ["24", "Last 24 hours"], ["168", "Last 7 days"], ["720", "Last 30 days"]] },
-          { name: "importance", label: "Importance", options: [["important", "Important + urgent"], ["urgent", "Urgent only"]] },
+          { name: "when", label: "When", single: true, options: [["1", "Last hour"], ["24", "Last 24 hours"], ["168", "Last 7 days"], ["720", "Last 30 days"]] },
+          { name: "importance", label: "Importance", single: true, options: [["important", "Important + urgent"], ["urgent", "Urgent only"]] },
           { name: "notified", label: "Notification", options: [["yes", "Sent to your phone"]] },
         ]} />
       {filtered && <p className="text-xs text-muted mb-2">Live updates pause while sorting or filtering. Clear filters to see new activity as it happens.</p>}

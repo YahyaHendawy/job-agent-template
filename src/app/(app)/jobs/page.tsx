@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { many, either, chanceOk } from "@/lib/filters";
 import { LimitsNote } from "@/components/Limits";
 import { CompareToggle } from "@/components/Compare";
 import { pool } from "@/db";
@@ -19,24 +20,21 @@ export default async function Jobs({ searchParams }: { searchParams: SP }) {
   const args: unknown[] = [];
   const add = (sql: string, v: unknown) => { args.push(v); where.push(sql.replaceAll("?", `$${args.length}`)); };
   if (sp.q) add(`(j.title ilike ? or j.employer ilike ? or j.location ilike ?)`, `%${sp.q}%`);
-  if (sp.category) add(`j.category = ?`, sp.category);
-  if (sp.country) add(`j.country = ?`, sp.country);
-  if (sp.elig === "can") where.push(`j.eligibility <> 'ineligible'`);
-  else if (sp.elig && sp.elig !== "any") add(`j.eligibility = ?`, sp.elig);
-  else if (!sp.elig) where.push(`j.eligibility <> 'ineligible'`);
+  if (sp.category) add(`j.category = any(?)`, many(sp.category));
+  if (sp.country) add(`j.country = any(?)`, many(sp.country));
+  const el = many(sp.elig);
+  if (!el.length) where.push(`j.eligibility <> 'ineligible'`);
+  else if (!el.includes("any")) add(el.includes("can") ? `(j.eligibility <> 'ineligible' or j.eligibility = any(?))` : `j.eligibility = any(?)`, el.filter((k) => k !== "can"));
   where.push(sp.status === "all" ? `j.listing_status <> 'hidden'` : sp.status === "closed" ? `j.listing_status = 'closed'` : `j.listing_status = 'open'`);
   if (sp.starred) where.push(`j.starred`);
   if (sp.london) where.push(homeCitySql());
-  if (sp.closing === "7" || sp.closing === "30") add(`j.deadline between now() and now() + (? || ' days')::interval`, sp.closing);
-  if (sp.closing === "has") where.push(`j.deadline is not null`);
-  if (sp.closing === "none") where.push(`j.deadline is null`);
+  const cl = either(sp.closing, { "7": "j.deadline between now() and now() + interval '7 days'", "30": "j.deadline between now() and now() + interval '30 days'", "has": "j.deadline is not null", "none": "j.deadline is null" }); if (cl) where.push(cl);
   if (sp.match) add(`j.match_score >= ?`, Number(sp.match) || 0);
   if (sp.found) add(`j.discovered_at > now() - (? || ' days')::interval`, sp.found);
   if (sp.salary) where.push(`j.salary is not null`);
-  if (sp.prepared === "yes") where.push(`exists (select 1 from applications a where a.job_id = j.id)`);
-  if (sp.prepared === "no") where.push(`not exists (select 1 from applications a where a.job_id = j.id)`);
-  if (sp.source === "board") where.push(`s.kind not in ('reed','jooble','adzuna','careerjet')`);
-  else if (sp.source) add(`s.kind = ?`, sp.source);
+  const pr = either(sp.prepared, { yes: "exists (select 1 from applications a where a.job_id = j.id)", no: "not exists (select 1 from applications a where a.job_id = j.id)" }); if (pr) where.push(pr);
+  const so = many(sp.source);
+  if (so.length) add(so.includes("board") ? `(s.kind not in ('reed','jooble','adzuna','careerjet') or s.kind = any(?))` : `s.kind = any(?)`, so.filter((k) => k !== "board"));
   const ORDER: Record<string, string> = {
     score: "j.match_score desc, j.discovered_at desc", score_asc: "j.match_score asc", new: "j.discovered_at desc", old: "j.discovered_at asc",
     deadline: "j.deadline asc nulls last", deadline_desc: "j.deadline desc nulls last", employer: "lower(j.employer) asc, j.match_score desc",
@@ -49,7 +47,7 @@ export default async function Jobs({ searchParams }: { searchParams: SP }) {
      from jobs j left join sources s on s.id = j.source_id left join applications a on a.job_id = j.id where ${where.join(" and ")} order by ${order} limit 500`, args);
   // Chance of getting each one (worked out from flags found in the database, not whole adverts)
   let rows = r.rows.map((j) => ({ ...j, ch: chance({ ...j, missing_info: j.missing_info ?? j.missing_evidence, unanswered: j.app_id ? unanswered(j).length : null }) }));
-  if (sp.chance) rows = rows.filter((j) => sp.chance === "strong" ? j.ch.pct >= 18 : sp.chance === "possible" ? j.ch.pct >= 8 && j.ch.pct < 18 : j.ch.pct < 8);
+  if (sp.chance) rows = rows.filter((j) => chanceOk(sp.chance, j.ch.pct));
   if (sp.sort === "chance") rows.sort((x, y) => y.ch.pct - x.ch.pct || (y.match_score ?? 0) - (x.match_score ?? 0));
   const matched = sp.chance ? rows.length : r.rows[0]?.n_all ?? 0;
   const total = (await pool.query(`select count(*)::int n from jobs where not dismissed and listing_status = 'open' and eligibility <> 'ineligible'`)).rows[0].n;
@@ -80,10 +78,10 @@ export default async function Jobs({ searchParams }: { searchParams: SP }) {
           ...(persona().home.city ? [{ name: "london", label: "Location", options: [["1", `${persona().home.city} only`]] as [string, string][] }] : []),
           { name: "elig", label: "Eligibility", all: "Can apply (default)", options: [["any", "Everything, incl. ineligible"], ...Object.entries(ELIG).map(([k, v]) => [k, v.label] as [string, string])] },
           { name: "chance", label: "Chance of getting it", options: [["strong", "Good or strong (18%+)"], ["possible", "Possible (8–17%)"], ["long", "Long shot (under 8%)"]] },
-          { name: "match", label: "Match", options: [["80", "80%+"], ["60", "60%+"], ["40", "40%+"]] },
+          { name: "match", label: "Match", single: true, options: [["80", "80%+"], ["60", "60%+"], ["40", "40%+"]] },
           { name: "closing", label: "Deadline", options: [["7", "Closes within 7 days"], ["30", "Closes within 30 days"], ["has", "Has a deadline"], ["none", "No deadline"]] },
-          { name: "found", label: "Found", options: [["1", "Last 24 hours"], ["7", "Last 7 days"], ["30", "Last 30 days"]] },
-          { name: "status", label: "Listing", all: "Open (default)", options: [["closed", "Closed"], ["all", "Open + closed"]] },
+          { name: "found", label: "Found", single: true, options: [["1", "Last 24 hours"], ["7", "Last 7 days"], ["30", "Last 30 days"]] },
+          { name: "status", label: "Listing", single: true, all: "Open (default)", options: [["closed", "Closed"], ["all", "Open + closed"]] },
           { name: "prepared", label: "Application", options: [["yes", "Prepared"], ["no", "Not prepared"]] },
           { name: "source", label: "Found on", options: [["board", "Employer job pages"], ["reed", "Reed"], ["jooble", "Jooble"]] },
           { name: "salary", label: "Pay", options: [["1", "Shows pay"]] },

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { many, either } from "@/lib/filters";
 import { LimitsNote } from "@/components/Limits";
 import { pool } from "@/db";
 import { PageHeader, fmtTime } from "@/components/ui";
@@ -15,12 +16,9 @@ export default async function Emails({ searchParams }: { searchParams: Promise<R
   const where: string[] = ["true"], args: unknown[] = [];
   const add = (sql: string, v: unknown) => { args.push(v); where.push(sql.replaceAll("?", `$${args.length}`)); };
   if (sp.q) add(`(e.subject ilike ? or e.from_name ilike ? or e.from_address ilike ? or e.snippet ilike ? or j.employer ilike ?)`, `%${sp.q}%`);
-  if (sp.category) add(`e.category = ?`, sp.category);
-  if (sp.status === "todo") where.push(`e.needs_action and e.handled_at is null`);
-  if (sp.status === "done") where.push(`e.handled_at is not null`);
-  if (sp.status === "info") where.push(`not e.needs_action`);
-  if (sp.linked === "yes") where.push(`e.application_id is not null`);
-  if (sp.linked === "no") where.push(`e.application_id is null`);
+  if (sp.category) add(`e.category = any(?)`, many(sp.category));
+  const st = either(sp.status, { todo: "(e.needs_action and e.handled_at is null)", done: "e.handled_at is not null", info: "not e.needs_action" }); if (st) where.push(st);
+  const li = either(sp.linked, { yes: "e.application_id is not null", no: "e.application_id is null" }); if (li) where.push(li);
   if (sp.when) add(`e.received_at > now() - (? || ' days')::interval`, sp.when);
   const ORDER: Record<string, string> = {
     new: "e.received_at desc", old: "e.received_at asc", todo: "(e.needs_action and e.handled_at is null) desc, e.received_at desc",
@@ -44,7 +42,7 @@ export default async function Emails({ searchParams }: { searchParams: Promise<R
           { name: "category", label: "Type", options: Object.entries(CAT) },
           { name: "status", label: "Status", options: [["todo", "Needs you"], ["done", "Dealt with"], ["info", "Just for info"]] },
           { name: "linked", label: "Application", options: [["yes", "Linked to an application"], ["no", "Not linked"]] },
-          { name: "when", label: "Received", options: [["1", "Last 24 hours"], ["7", "Last 7 days"], ["30", "Last 30 days"]] },
+          { name: "when", label: "Received", single: true, options: [["1", "Last 24 hours"], ["7", "Last 7 days"], ["30", "Last 30 days"]] },
         ]} />
       <div className="space-y-2">
         {r.rows.map((e) => (

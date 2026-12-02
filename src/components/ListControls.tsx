@@ -1,13 +1,18 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { many } from "@/lib/filters";
 
 export type Opt = [value: string, label: string];
-export type FilterDef = { name: string; label: string; options: Opt[]; all?: string };
+/** single: only one choice makes sense (thresholds like "80%+"); everything else lets you pick several. */
+export type FilterDef = { name: string; label: string; options: Opt[]; all?: string; single?: boolean };
 
 /**
  * One search + sort + filter bar used on every list. It's a plain GET form (works offline from a saved
  * page and with the back button); choosing an option applies it instantly. Active filters show as chips.
  */
+const KEEP = "lc-keep-open";
+const keepOpen = (action: string) => { try { sessionStorage.setItem(KEEP, action); } catch {} };
+
 export function ListControls({ action, params, placeholder, sorts, filters, count, total, shown, keep = [] }: {
   action: string; params: Record<string, string | undefined>; placeholder: string;
   /** count = how many match the search + filters; total = how many there are with no filters; shown = rows listed (if capped) */
@@ -16,7 +21,9 @@ export function ListControls({ action, params, placeholder, sorts, filters, coun
   const active = filters.filter((f) => params[f.name]);
   const narrowed = active.length > 0 || !!params.q;
   const [open, setOpen] = useState(false);
-  const submit = (e: React.ChangeEvent<HTMLSelectElement>) => e.currentTarget.form?.requestSubmit();
+  // Stay open after choosing a filter (the page reloads), so you can pick several in a row
+  useEffect(() => { try { if (sessionStorage.getItem(KEEP) === action) setOpen(true); sessionStorage.removeItem(KEEP); } catch {} }, [action]);
+  const submit = (e: React.ChangeEvent<HTMLSelectElement>) => { keepOpen(action); e.currentTarget.form?.requestSubmit(); };
   const hrefWithout = (name: string) => {
     const u = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v && k !== name) u.set(k, v);
@@ -29,7 +36,7 @@ export function ListControls({ action, params, placeholder, sorts, filters, coun
     const s = u.toString();
     return s ? `${action}?${s}` : action;
   })();
-  const labelOf = (f: FilterDef) => f.options.find(([v]) => v === params[f.name])?.[1] ?? params[f.name];
+  const labelOf = (f: FilterDef) => many(params[f.name]).map((x) => f.options.find(([v]) => v === x)?.[1] ?? x).join(" or ");
 
   return (
     <form action={action} method="get" role="search" className="mb-3 space-y-2">
@@ -68,7 +75,7 @@ export function ListControls({ action, params, placeholder, sorts, filters, coun
       )}
       {/* filters stay in the form even when folded, so their values are kept on every change */}
       <div className={open ? "card p-3 grid grid-cols-2 lg:grid-cols-3 gap-2" : "hidden"}>
-        {filters.map((f) => (
+        {filters.map((f) => !f.single && f.options.length > 1 ? <Multi key={f.name} f={f} value={params[f.name]} onPick={() => keepOpen(action)} /> : (
           <label key={f.name} className="text-xs">
             <span className="text-muted font-semibold">{f.label}</span>
             <select name={f.name} defaultValue={params[f.name] ?? ""} onChange={submit} className="input !py-1.5 !text-sm mt-0.5">
@@ -88,5 +95,30 @@ export function ListControls({ action, params, placeholder, sorts, filters, coun
       )}
       <noscript><button className="btn btn-ghost !text-sm">Apply</button></noscript>
     </form>
+  );
+}
+
+/** Tap chips to pick one or more; each tap applies at once. The choices travel as one "a,b" value. */
+function Multi({ f, value, onPick }: { f: FilterDef; value?: string; onPick: () => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [sel, setSel] = useState(() => many(value));
+  const toggle = (v: string) => {
+    const cur = many(ref.current?.value);
+    const next = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v];
+    setSel(next); onPick();
+    if (ref.current) { ref.current.value = next.join(","); ref.current.form?.requestSubmit(); }
+  };
+  return (
+    <fieldset className={`text-xs min-w-0 ${f.options.length > 3 ? "col-span-2" : ""}`}>
+      <legend className="text-muted font-semibold">{f.label}{sel.length ? "" : <span className="font-normal"> · {f.all ?? "Any"}</span>}{sel.length > 1 ? <span className="font-normal"> · any of {sel.length}</span> : null}</legend>
+      <input ref={ref} type="hidden" name={f.name} defaultValue={value ?? ""} />
+      <div className="flex flex-wrap gap-1.5 mt-1">
+        {f.options.map(([v, l]) => {
+          const on = sel.includes(v);
+          return <button key={v} type="button" aria-pressed={on} onClick={() => toggle(v)} className={`chip !py-1 ${on ? "font-semibold" : ""}`}
+            style={on ? { background: "color-mix(in srgb, var(--accent) 22%, transparent)", borderColor: "var(--accent)", color: "var(--ink)" } : undefined}>{on ? "✓ " : ""}{l}</button>;
+        })}
+      </div>
+    </fieldset>
   );
 }
