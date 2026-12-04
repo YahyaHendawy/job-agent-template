@@ -27,7 +27,7 @@ export default async function Jobs({ searchParams }: { searchParams: SP }) {
   else if (!el.includes("any")) add(el.includes("can") ? `(j.eligibility <> 'ineligible' or j.eligibility = any(?))` : `j.eligibility = any(?)`, el.filter((k) => k !== "can"));
   where.push(sp.status === "all" ? `j.listing_status <> 'hidden'` : sp.status === "closed" ? `j.listing_status = 'closed'` : `j.listing_status = 'open'`);
   if (sp.starred) where.push(`j.starred`);
-  if (sp.london) where.push(homeCitySql());
+  const loc = either(sp.london, { "1": homeCitySql(), remote: "(j.country = 'REMOTE' or j.location ilike '%remote%')" }); if (loc) where.push(loc);
   const cl = either(sp.closing, { "7": "j.deadline between now() and now() + interval '7 days'", "30": "j.deadline between now() and now() + interval '30 days'", "has": "j.deadline is not null", "none": "j.deadline is null" }); if (cl) where.push(cl);
   if (sp.match) add(`j.match_score >= ?`, Number(sp.match) || 0);
   if (sp.found) add(`j.discovered_at > now() - (? || ' days')::interval`, sp.found);
@@ -69,13 +69,14 @@ export default async function Jobs({ searchParams }: { searchParams: SP }) {
         </div>
       </section>
       <div className="mb-3"><LimitsNote topic="jobs" max={2} /></div>
+      {!persona().avoid?.length && <Link href="/settings/wanted" className="card p-3 mb-3 flex items-center gap-2 text-sm"><span>🎯</span><span className="flex-1">Getting jobs you don&apos;t want? Tell the agent what to bring and what to ignore.</span><span className="text-accent font-semibold">Set →</span></Link>}
       <ListControls action="/jobs" params={sp} placeholder="Search title, employer, location" count={matched} total={total} shown={r.rowCount ?? 0}
         sorts={[["score", "Best match"], ["chance", "Best chance of getting it"], ["score_asc", "Lowest match"], ["new", "Newest found"], ["old", "Oldest found"], ["deadline", "Deadline: soonest"],
           ["deadline_desc", "Deadline: latest"], ["employer", "Employer A–Z"], ["title", "Job title A–Z"], ["verified", "Recently verified"], ["country", "Country"]]}
         filters={[
           { name: "category", label: "Type", options: Object.entries(CATEGORY) },
           { name: "country", label: "Country", options: marketOptions() },
-          ...(persona().home.city ? [{ name: "london", label: "Location", options: [["1", `${persona().home.city} only`]] as [string, string][] }] : []),
+          { name: "london", label: "Location", options: [...(persona().home.city ? [["1", `${persona().home.city}`]] : []), ["remote", "Remote"]] as [string, string][] },
           { name: "elig", label: "Eligibility", all: "Can apply (default)", options: [["any", "Everything, incl. ineligible"], ...Object.entries(ELIG).map(([k, v]) => [k, v.label] as [string, string])] },
           { name: "chance", label: "Chance of getting it", options: [["strong", "Good or strong (18%+)"], ["possible", "Possible (8–17%)"], ["long", "Long shot (under 8%)"]] },
           { name: "match", label: "Match", single: true, options: [["80", "80%+"], ["60", "60%+"], ["40", "40%+"]] },

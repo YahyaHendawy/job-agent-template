@@ -32,7 +32,7 @@ export default async function SetupLog() {
     ...(P.markets.some((m) => m.code === "UK") ? [{ date: "", what: "Reed API key (UK)", where: "Settings → Job sites", status: k.reed ? "done" : "optional", next: k.reed ? undefined : "Free: reed.co.uk/developers/jobseeker, then paste it in Settings → Job sites" } as Entry] : []),
     { date: "", what: "Adzuna App ID + Key (UK)", where: "Settings → Job sites", status: k.adzunaId && k.adzunaKey ? "done" : "optional", next: k.adzunaId ? undefined : "Skipped: Adzuna needs a paid plan beyond 25 test calls" },
     { date: "", what: "Careerjet key", where: "Settings → Job sites", status: k.careerjet ? "done" : "optional" },
-    { date: "", what: "Safari autofill connected", where: "Settings → Safari autofill", status: tokens.rows[0].n ? "done" : "waiting_on_you" },
+    { date: "", what: "Autofill connected", where: "Settings → Autofill", status: tokens.rows[0].n ? "done" : "waiting_on_you" },
     { date: "", what: "Notifications on a device", where: "Settings → Notifications", status: push.rows[0].n ? "done" : "waiting_on_you", next: push.rows[0].n ? `${push.rows[0].n} device(s)` : undefined },
   ];
   const Row = ({ e }: { e: Entry }) => (

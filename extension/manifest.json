@@ -6,7 +6,7 @@
   "description": "Fills job application forms with your verified Job Agent details and tailored CV. Never submits for you.",
   "icons": { "48": "icons/icon-48.png", "96": "icons/icon-96.png", "128": "icons/icon-128.png" },
   "action": { "default_title": "Job Agent", "default_popup": "popup.html", "default_icon": { "48": "icons/icon-48.png" } },
-  "background": { "scripts": ["background.js"] },
+  "background": { "service_worker": "background.js", "scripts": ["background.js"] },
   "permissions": ["storage"],
   "host_permissions": [
     "https://*.vercel.app/*"

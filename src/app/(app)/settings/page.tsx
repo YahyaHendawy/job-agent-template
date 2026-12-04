@@ -61,6 +61,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     <div className="space-y-4">
       <PageHeader title="Settings" subtitle={`Signed in as ${me.email}`} right={<form action="/api/logout" method="post"><button className="btn btn-ghost !text-sm">Sign out</button></form>} />
       <SettingsSearch />
+      <a href="/settings/wanted" data-settings-item className="card p-4 flex items-center gap-3" style={{ borderColor: "var(--accent)" }}>
+        <span className="text-xl">🎯</span>
+        <span className="flex-1"><b>What to look for</b><br /><span className="text-sm text-muted">Kinds of job to bring you (internships, placements, graduate…), areas to ignore, remote jobs, search words</span></span>
+        <span className="text-accent font-semibold">→</span>
+      </a>
       <a href="/cv" data-settings-item className="card p-4 flex items-center gap-3">
         <span className="text-xl">📄</span>
         <span className="flex-1"><b>My CV</b><br /><span className="text-sm text-muted">Add experience, projects and skills; download your CV in your own Word format</span></span>
@@ -218,7 +223,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       </a>
 
       <a href="/settings/autofill" data-settings-item className="card p-4 flex items-center justify-between">
-        <div><p className="font-bold">Safari autofill (Mac)</p><p className="text-sm text-muted">Fill application forms in one click; you write personal answers and submit</p></div>
+        <div><p className="font-bold">Autofill (Chrome, Edge or Safari)</p><p className="text-sm text-muted">Fill application forms in one click; you write personal answers and submit</p></div>
         <span className="text-accent font-semibold">Set up →</span>
       </a>
 

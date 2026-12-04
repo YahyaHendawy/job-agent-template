@@ -35,7 +35,7 @@ function AnswerBox({ appId, q }: { appId: string; q: Q }) {
         rows={5} className="input !text-[15px] leading-relaxed" placeholder="Write in your own words…" />
       <div className="flex items-center gap-2 text-xs text-muted">
         <span>{words} words</span>
-        <span className="ml-auto">{saved === "saving" ? "Saving…" : saved === "device" ? "📱 Kept on this device. It sends by itself when you're online" : saved === "saved" ? "✓ Saved. The Safari autofill will use this" : text ? "Tap outside the box to save" : ""}</span>
+        <span className="ml-auto">{saved === "saving" ? "Saving…" : saved === "device" ? "📱 Kept on this device. It sends by itself when you're online" : saved === "saved" ? "✓ Saved. Autofill will use this" : text ? "Tap outside the box to save" : ""}</span>
       </div>
       {!text && q.suggestions.length > 0 && (
         <div className="rounded-xl p-2.5 text-xs space-y-2" style={{ background: "var(--surface-2)" }}>

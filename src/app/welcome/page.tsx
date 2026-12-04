@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getDraft } from "@/lib/onboarding";
-import { FIELDS, COUNTRIES, loadPersona } from "@/lib/persona";
+import { FIELDS, COUNTRIES, loadPersona, JOB_TYPES } from "@/lib/persona";
 import { saveCv, saveFacts, saveStudy, savePlace, saveJobs, saveDetailsStep, saveFilters, saveNotify } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -175,7 +175,7 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
   if (step === 5) {
     const j = d.jobs ?? {};
     const field = FIELDS[d.study?.field ?? "general"] ?? FIELDS.general;
-    const T: [string, string][] = [["summer_internship", "Summer internships"], ["placement", "Placement / year in industry"], ["part_time", "Part-time jobs during term"], ["temporary", "Temporary & holiday work"], ["research", "Research internships"], ["insight_programme", "Insight days / spring weeks"], ["graduate", "Graduate jobs"]];
+    const T = JOB_TYPES;
     return (
       <Shell step={5}>
         <h1 className="text-xl font-bold">Jobs you want</h1>

@@ -58,10 +58,11 @@ const DESTS: Dest[] = [
   { group: "Emails", label: "🎤 Interview emails", href: "/emails?category=interview" },
   { group: "Emails", label: "📝 Online tests", href: "/emails?category=assessment" },
 
+  { group: "Settings", label: "🎯 What to look for (job types, ignore areas, remote)", href: "/settings/wanted", keywords: "preferences types graduate placement year in industry ignore exclude block remote search words keywords areas" },
   { group: "Settings", label: "🎨 Appearance (theme, colours, tabs, Home)", href: "/settings/appearance", keywords: "theme colour color font dark light customise customize" },
   { group: "Settings", label: "🪪 Application details (address, visa, dates)", href: "/settings/details" },
   { group: "Settings", label: "📬 Job inbox", href: "/settings/email" },
-  { group: "Settings", label: "🧩 Safari autofill", href: "/settings/autofill" },
+  { group: "Settings", label: "🧩 Autofill (Chrome, Edge or Safari)", href: "/settings/autofill", keywords: "fill forms extension chrome safari edge submit" },
   { group: "Settings", label: "🔌 Job sources", href: "/settings#sources" },
   { group: "Settings", label: "🆓 Free plan", href: "/settings#free-plan" },
   { group: "Settings", label: "☪️ Halal filter", href: "/settings#halal" },

@@ -67,9 +67,23 @@ The **Link everything** checklist (also in **Settings → Setup checklist**) che
 | 🔑 | **Free job-site keys**: Reed (UK) and Jooble (per country) add thousands of jobs. Request them on their sites, then paste them in Settings → Job sites. | Recommended |
 | 📬 | **Job inbox**: a Gmail *app password* lets the app spot interview invites and replies. You type it into **your own** app; it's stored encrypted. | Recommended |
 | 💾 | **Weekly encrypted backup**: Vercel → Storage → Blob (free) → Connect → Redeploy. | Optional |
-| 💻 | **Mac app and Safari autofill**: see below. | Optional |
+| 💻 | **Autofill on a computer** (Chrome, Edge or Safari): see below. | Optional |
 
 When the essentials are done it says **"You're fully set up ✅"**.
+
+**Getting jobs you don't want?** Open **Settings → What to look for**. Untick the kinds you don't want (for example graduate schemes or a year in industry), list areas to ignore (for example "sales, civil, finance") and choose whether to include remote jobs. Jobs already found that don't fit are hidden straight away.
+
+---
+
+## Autofill in Chrome or Edge (optional, any computer)
+
+Autofill fills application forms (name, contact, education, right to work, your CV) so you only check them and press Submit. It works on Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee and Breezy forms, but not on a phone.
+
+1. On GitHub, open **your** `job-agent` repo → **Code** → **Download ZIP**, and unzip it.
+2. In Chrome go to `chrome://extensions` (Edge: `edge://extensions`) and switch on **Developer mode** (top right).
+3. Click **Load unpacked** and choose the **extension** folder from the unzipped copy.
+4. Pin **Job Agent** from the puzzle-piece menu. Open your app → **Settings → Autofill** → **Connect this browser**.
+5. On an application form, use the **Fill with Job Agent** panel (bottom right). Check everything, write the personal answers yourself, then press Submit.
 
 ---
 
@@ -81,7 +95,7 @@ To be honest: **this part can't be done on a phone**. Apple only lets you instal
 2. Open `mac-app/Job Agent/Job Agent.xcodeproj`.
 3. In `ViewController.swift`, change `https://YOUR-APP.vercel.app/` to your app's address.
 4. For both targets: **Signing & Capabilities** → **Team** → your Apple ID (**Personal Team**). Change the **Bundle Identifier** from `com.example.jobagent` to something unique, e.g. `com.yourname.jobagent` (the extension keeps the `.Extension` ending).
-5. Press **Run** (▶). In Safari → **Settings** → **Extensions**, turn on **Job Agent Autofill**. Then, in your app, open **Settings → Safari autofill** to connect it.
+5. Press **Run** (▶). In Safari → **Settings** → **Extensions**, turn on **Job Agent Autofill**. Then, in your app, open **Settings → Autofill** to connect it.
 
 With a free Personal Team, **Apple makes the app stop working after 7 days**. Press Run in Xcode again to renew it. A paid Apple Developer account ($99/year) removes the limit, but you don't need it. Without the Mac app, everything else still works: every application has an **Apply Kit** you can copy from on your phone.
 

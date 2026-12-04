@@ -12,7 +12,7 @@
  * cities, fields and study dates all come from the owner's persona (src/lib/persona.ts).
  */
 import type { Profile } from "@/profile";
-import { persona, market, rx, isUkStudent, COUNTRIES } from "@/lib/persona";
+import { persona, market, rx, isUkStudent, COUNTRIES, avoidRe } from "@/lib/persona";
 
 export type Category =
   | "summer_internship" | "placement" | "part_time" | "temporary" | "research" | "graduate"
@@ -97,6 +97,9 @@ export const GIG_RE = /\b(housekeep|uber|deliveroo rider|just eat courier|stuart
 export function isRelevant(j: JobInput, category: Category, country: Country, opts: { aggregatorQuery?: boolean } = {}) {
   const P = persona();
   if (!(P.markets.some((m) => m.code === country) || (country === "REMOTE" && P.remoteOk))) return false;
+  // The owner's own choices: only the kinds of opportunity they asked for, nothing in their "ignore" list
+  if (P.jobTypes?.length && category !== "other" && !P.jobTypes.includes(category)) return false;
+  if (avoidRe(P)?.test(`${j.title} ${j.employer ?? ""}`)) return false;
   if (NOT_FOR_HIM_RE.test(j.title)) return false;
   if (QUALIFIED_RE.test(j.title) && !QUALIFIED_OK.test(j.title)) return false;
   if (GIG_RE.test(`${j.employer} ${j.title}`)) return false;

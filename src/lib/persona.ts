@@ -52,7 +52,8 @@ export type Persona = {
   filters: { halal: boolean; blocklist: boolean };
   weekly?: WeeklyItem[];              // custom weekly routine links (otherwise built from markets/keywords)
   keywords: string[];                 // job-search keywords chosen in onboarding
-  jobTypes: string[];                 // categories they want
+  jobTypes: string[];                 // categories they want (others are never brought in)
+  avoid?: string[];                   // words/areas to ignore: any job whose title or employer has one is skipped
 };
 
 /** Generic catalogue: names and main cities per country (public facts, not personal). */
@@ -225,6 +226,21 @@ export async function savePersona(p: Partial<Persona>) {
     on conflict (key) do update set value = excluded.value, updated_at = now()`, [JSON.stringify(next)]);
   setPersona(next);
   return next;
+}
+
+/** The kinds of opportunity the owner can choose to receive (keys match job categories). */
+export const JOB_TYPES: [string, string][] = [["summer_internship", "Summer internships"], ["placement", "Placement / year in industry"], ["part_time", "Part-time jobs during term"], ["temporary", "Temporary & holiday work"], ["research", "Research internships"], ["insight_programme", "Insight days / spring weeks"], ["graduate", "Graduate jobs & schemes"]];
+
+const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Regex for the owner's "ignore" words (JS, word-bounded), or null when there are none. */
+export function avoidRe(p: Persona = persona()): RegExp | null {
+  const w = (p.avoid ?? []).map((x) => x.trim()).filter(Boolean);
+  return w.length ? new RegExp(`\\b(${w.map(esc).join("|")})`, "i") : null;
+}
+/** The same words as a Postgres regex (\y = word boundary), for hiding jobs already found. */
+export function avoidPg(p: Persona = persona()): string | null {
+  const w = (p.avoid ?? []).map((x) => x.trim()).filter(Boolean);
+  return w.length ? `\\y(${w.map(esc).join("|")})` : null;
 }
 
 /** SQL condition (on alias j) for "in my home city", used by the list filters. Literal is escaped. */

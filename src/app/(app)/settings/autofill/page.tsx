@@ -20,7 +20,7 @@ export default async function AutofillPage() {
   return (
     <div className="space-y-4">
       <Link href="/settings" className="text-sm text-accent font-semibold">← Settings</Link>
-      <PageHeader title="Safari autofill" subtitle="One click fills application forms on your Mac. It never submits for you." />
+      <PageHeader title="Autofill" subtitle="One click fills application forms in Chrome, Edge or Safari on a computer. You check it and press Submit." />
       <section className="card p-4"><ConnectAutofill /></section>
       <section className="card p-4 text-sm space-y-1.5">
         <h2 className="font-bold mb-1">What it does</h2>
