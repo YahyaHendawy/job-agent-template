@@ -223,7 +223,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       </a>
 
       <a href="/settings/autofill" data-settings-item className="card p-4 flex items-center justify-between">
-        <div><p className="font-bold">Autofill (Chrome, Edge or Safari)</p><p className="text-sm text-muted">Fill application forms in one click; you write personal answers and submit</p></div>
+        <div><p className="font-bold">Autofill (phone or computer)</p><p className="text-sm text-muted">Fill application forms in one click; you write personal answers and submit</p></div>
         <span className="text-accent font-semibold">Set up →</span>
       </a>
 

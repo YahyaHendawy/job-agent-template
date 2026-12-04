@@ -67,13 +67,17 @@ The **Link everything** checklist (also in **Settings → Setup checklist**) che
 | 🔑 | **Free job-site keys**: Reed (UK) and Jooble (per country) add thousands of jobs. Request them on their sites, then paste them in Settings → Job sites. | Recommended |
 | 📬 | **Job inbox**: a Gmail *app password* lets the app spot interview invites and replies. You type it into **your own** app; it's stored encrypted. | Recommended |
 | 💾 | **Weekly encrypted backup**: Vercel → Storage → Blob (free) → Connect → Redeploy. | Optional |
-| 💻 | **Autofill on a computer** (Chrome, Edge or Safari): see below. | Optional |
+| 🧩 | **Autofill** on your phone (Fill bookmark) or computer (Chrome, Edge or Safari): see below. | Optional |
 
 When the essentials are done it says **"You're fully set up ✅"**.
 
 **Getting jobs you don't want?** Open **Settings → What to look for**. Untick the kinds you don't want (for example graduate schemes or a year in industry), list areas to ignore (for example "sales, civil, finance") and choose whether to include remote jobs. Jobs already found that don't fit are hidden straight away.
 
 ---
+
+## Autofill on your phone (iPhone or Android)
+
+In your app open **Settings → Autofill → Copy the Fill bookmark**, then follow the three steps shown there (save a bookmark called **Fill** and paste the copied text as its address). On any application form, type **Fill** in the address bar and tap the bookmark: your details are filled in, and a list shows what's left. Attach your CV from Files and press Submit yourself.
 
 ## Autofill in Chrome or Edge (optional, any computer)
 

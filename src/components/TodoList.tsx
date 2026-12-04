@@ -58,7 +58,7 @@ export async function TodoList({ max, quickOnly = false }: { max?: number; quick
   const missing = [...(d.addressChoice === "area-only" ? [] : ["addressLine1"]), "postcode", ...(isUkStudent() ? ["visaExpiry"] : []), "earliestStartSummer", "latestEndSummer"].filter((k) => !d[k]).length;
   if (missing) items.push({ key: "details", icon: "📝", title: `Fill in ${missing} application detail${missing > 1 ? "s" : ""}`, sub: "Needed on most forms (address, visa expiry, dates…)", href: "/settings/details", cta: "Fill in" });
   if (!inbox.rowCount) items.push({ key: "inbox", icon: "📬", title: "Connect your job inbox", sub: "So interview invites and replies are never missed", href: "/settings/email", cta: "Connect" });
-  if (!autofill.rows[0].n) items.push({ key: "autofill", icon: "🧩", title: "Connect autofill on your computer", href: "/settings/autofill", cta: "Set up" });
+  if (!autofill.rows[0].n) items.push({ key: "autofill", icon: "🧩", title: "Set up autofill (phone or computer)", href: "/settings/autofill", cta: "Set up" });
 
   if (quickOnly) {
     const quick = items.filter((i) => i.choices || ["details", "inbox", "autofill"].includes(i.key));

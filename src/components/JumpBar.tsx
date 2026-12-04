@@ -62,7 +62,7 @@ const DESTS: Dest[] = [
   { group: "Settings", label: "🎨 Appearance (theme, colours, tabs, Home)", href: "/settings/appearance", keywords: "theme colour color font dark light customise customize" },
   { group: "Settings", label: "🪪 Application details (address, visa, dates)", href: "/settings/details" },
   { group: "Settings", label: "📬 Job inbox", href: "/settings/email" },
-  { group: "Settings", label: "🧩 Autofill (Chrome, Edge or Safari)", href: "/settings/autofill", keywords: "fill forms extension chrome safari edge submit" },
+  { group: "Settings", label: "🧩 Autofill (phone or computer)", href: "/settings/autofill", keywords: "fill forms extension chrome safari edge submit iphone android phone bookmark" },
   { group: "Settings", label: "🔌 Job sources", href: "/settings#sources" },
   { group: "Settings", label: "🆓 Free plan", href: "/settings#free-plan" },
   { group: "Settings", label: "☪️ Halal filter", href: "/settings#halal" },

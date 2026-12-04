@@ -5,6 +5,8 @@ import { requireUser } from "@/lib/auth";
 import { audit } from "@/lib/events";
 import { PageHeader, timeAgo } from "@/components/ui";
 import { ConnectAutofill } from "@/components/ConnectAutofill";
+import { PhoneFill } from "@/components/PhoneFill";
+import { phoneFillBookmark } from "@/lib/phonefill";
 
 async function revoke(id: string) {
   "use server";
@@ -16,12 +18,14 @@ async function revoke(id: string) {
 
 export default async function AutofillPage() {
   const u = await requireUser();
+  const fillMark = await phoneFillBookmark();
   const tokens = await pool.query(`select id, label, created_at, last_used_at from api_tokens where user_id = $1 and revoked_at is null order by created_at desc`, [u.id]);
   return (
     <div className="space-y-4">
       <Link href="/settings" className="text-sm text-accent font-semibold">← Settings</Link>
-      <PageHeader title="Autofill" subtitle="One click fills application forms in Chrome, Edge or Safari on a computer. You check it and press Submit." />
-      <section className="card p-4"><ConnectAutofill /></section>
+      <PageHeader title="Autofill" subtitle="Fills application forms on your phone or computer. You check it and press Submit." />
+      <section className="card p-4"><h2 className="font-bold mb-2">📱 On your phone (iPhone or Android)</h2><PhoneFill href={fillMark.href} missing={fillMark.missing} /></section>
+      <section className="card p-4"><h2 className="font-bold mb-2">💻 On a computer (Chrome, Edge or Safari)</h2><ConnectAutofill /></section>
       <section className="card p-4 text-sm space-y-1.5">
         <h2 className="font-bold mb-1">What it does</h2>
         <p>• Fills name, contact, education, right-to-work and diversity (“Prefer not to say”) answers, and attaches your tailored CV.</p>

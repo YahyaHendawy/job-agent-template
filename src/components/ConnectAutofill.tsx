@@ -46,7 +46,7 @@ export function ConnectAutofill() {
           <li>Click its icon in the toolbar → <b>Always Allow on Every Website</b> (or allow on job sites).</li>
           <li>Reload this page and tap <b>Connect this browser</b>.</li>
         </ol>
-        <p className="text-muted">Phones can&apos;t run it: use a computer for the fill, then check and press Submit yourself.</p>
+        <p className="text-muted">On a phone, use the Fill bookmark above instead.</p>
       </div>
     );
   return (
